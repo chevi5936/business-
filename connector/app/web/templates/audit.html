@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<h1>יומן פעולות</h1>
+<table class="grid"><thead><tr><th>זמן</th><th>משתמש</th><th>פעולה</th><th>הזמנה</th><th>פרטים</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.at }}</td><td>{{ r.username or '' }}</td><td>{{ r.action }}</td>
+<td>{% if r.order_id %}<a href="/orders/{{ r.order_id }}">{{ r.order_id }}</a>{% endif %}</td><td class="raw">{{ r.details or '' }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

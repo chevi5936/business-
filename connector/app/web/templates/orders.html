@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block content %}
+<h1>הזמנות</h1>
+<div class="chips">
+  <a class="chip {% if not current %}on{% endif %}" href="/">הכול</a>
+  {% for st, label in STATUS_HE.items() %}{% if counts.get(st) %}
+  <a class="chip {% if current == st %}on{% endif %}" href="/?status={{ st }}">{{ label }} ({{ counts[st] }})</a>
+  {% endif %}{% endfor %}
+</div>
+<table class="grid">
+<thead><tr><th>#</th><th>תאריך</th><th>מקור</th><th>לקוח</th><th>חשבון</th><th>אסמכתא</th><th>סטטוס</th></tr></thead>
+<tbody>
+{% for o in orders %}
+<tr><td><a href="/orders/{{ o.id }}">{{ o.id }}</a></td><td>{{ o.created_at[:16].replace('T',' ') }}</td>
+<td>{{ 'וואטסאפ' if o.source == 'whatsapp' else 'העלאה' }}</td>
+<td>{{ o.customer_name or o.customer_raw or '' }}</td><td>{{ o.account_key or '' }}</td><td>{{ o.reference or '' }}</td>
+<td><span class="st st-{{ o.status }}">{{ STATUS_HE.get(o.status, o.status) }}</span></td></tr>
+{% else %}<tr><td colspan="7">אין הזמנות</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

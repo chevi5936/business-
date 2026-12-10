@@ -1,0 +1,27 @@
+{
+  "name": "order-reader",
+  "version": "1.0.0",
+  "description": "קריאת טפסי הזמנה בכתב יד והפקת קובץ ייבוא לחשבשבת",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/excel.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.2",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  }
+}

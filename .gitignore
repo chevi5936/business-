@@ -1,0 +1,11 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+dist*/
+data/
+logs/
+*.sqlite3
+*.log

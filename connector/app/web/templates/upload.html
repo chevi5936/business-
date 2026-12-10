@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<section class="card narrow">
+<h1>העלאת טופס הזמנה</h1>
+<p class="muted">JPEG, PNG או WEBP עד 10MB. מנוע קריאה: <b>{{ ai }}</b>{% if ai == 'mock' %} (דוגמה בלבד, לא קורא את התמונה){% endif %}</p>
+<form method="post" action="/upload" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+  {% if free_test %}
+  <div class="warn">
+    <b>מפתח Gemini חינמי.</b> Google רשאית להשתמש בתמונות שנשלחות במסלול החינמי לשיפור המוצרים שלה, ואנשים אצלה עשויים לראות אותן.
+    מותר להעלות כאן רק טופס בדיקה שמילאתם בעצמכם, בלי שמות לקוחות, טלפונים או הזמנות אמיתיות.
+    <label><input type="checkbox" name="test_form_confirm" value="yes" required> זה טופס בדיקה בלי פרטים אמיתיים של לקוחות</label>
+  </div>
+  {% endif %}
+  <button class="primary">העלאה ופענוח</button>
+</form>
+</section>
+{% endblock %}

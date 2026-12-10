@@ -1,0 +1,14 @@
+# pinned versions tested on 2026-12-02 (Python 3.13). Licenses: MIT / BSD / Apache-2.0
+fastapi==0.165.0          # MIT
+uvicorn==0.55.0           # BSD
+jinja2==3.1.6             # BSD
+python-multipart          # Apache-2.0
+itsdangerous              # BSD (session cookies)
+httpx                     # BSD (WhatsApp Cloud API calls)
+openpyxl==3.1.5           # MIT
+rapidfuzz==3.14.7         # MIT
+opencv-python-headless==5.1.0.95  # Apache-2.0
+numpy                     # BSD
+google-genai==3.6.1       # Apache-2.0
+cryptography==51.0.0      # Apache-2.0 / BSD (encrypted backups)
+pytest==9.2.0             # MIT (tests only)

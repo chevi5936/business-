@@ -1,0 +1,13 @@
+{
+  "customer_name": "טייבל טופ",
+  "account_key": "",
+  "form_number": "0263",
+  "lines": [
+    {"raw_text": "2307 ✓", "raw_sku": "2307", "sku_base": "2307", "suffixes": [], "mark": "check", "crossed_out": "none", "confidence": 0.95, "column": "right"},
+    {"raw_text": "2315 2X", "raw_sku": "2315", "sku_base": "2315", "suffixes": [], "mark": "none", "packs": 2, "crossed_out": "none", "confidence": 0.93, "column": "right"},
+    {"raw_text": "9-488 ✓", "raw_sku": "9-488", "suffix_position": "left", "mark": "check", "crossed_out": "none", "confidence": 0.9, "column": "right"},
+    {"raw_text": "2308 ✓ (מחוק)", "raw_sku": "2308", "sku_base": "2308", "mark": "check", "crossed_out": "full", "confidence": 0.9, "column": "right"},
+    {"raw_text": "7561 6 יח'", "raw_sku": "7561", "sku_base": "7561", "mark": "none", "quantity": 6, "crossed_out": "none", "confidence": 0.97, "column": "left"},
+    {"raw_text": "12/4-964 ✓", "raw_sku": "12/4-964", "mark": "check", "crossed_out": "none", "confidence": 0.88, "column": "left"}
+  ]
+}

@@ -1,0 +1,133 @@
+{% extends "base.html" %}{% block content %}
+<div class="order-head">
+  <h1>הזמנה {{ o.id }} <span class="st st-{{ o.status }}">{{ STATUS_HE.get(o.status, o.status) }}</span></h1>
+  <a class="btn" href="/orders/{{ o.id }}">רענון</a>
+</div>
+<div class="split">
+  <section class="card image-pane">
+    {% if o.image_path %}<a href="/orders/{{ o.id }}/image" target="_blank"><img src="/orders/{{ o.id }}/image" alt="טופס"></a>{% endif %}
+  </section>
+  <section class="card">
+    <h2>פרטי הזמנה</h2>
+    <dl class="kv">
+      <dt>שם כפי שנכתב</dt><dd>{{ o.customer_raw or '—' }}</dd>
+      <dt>לקוח</dt><dd>{{ o.customer_name or '—' }}</dd>
+      <dt>מספר טופס</dt><dd>{{ o.form_number or '—' }}</dd>
+      <dt>מקור</dt><dd>{{ o.source }} {{ o.agent_phone or '' }}</dd>
+      {% if o.hash_doc_number %}<dt>מסמך בחשבשבת</dt><dd>{{ o.hash_doc_number }}</dd>{% endif %}
+    </dl>
+    {% if o.notes %}<div class="flash warn pre">{{ o.notes }}</div>{% endif %}
+    {% if editable %}
+    <form method="post" action="/orders/{{ o.id }}/header" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>מפתח חשבון <input name="account_key" value="{{ o.account_key or '' }}" class="w8"></label>
+      <label>מס אסמכתא <input name="reference" value="{{ o.reference or '' }}" class="w8"></label>
+      <button>שמירה</button>
+    </form>
+    {% else %}
+    <dl class="kv"><dt>מפתח חשבון</dt><dd>{{ o.account_key or '—' }}</dd><dt>מס אסמכתא</dt><dd>{{ o.reference or '—' }}</dd></dl>
+    {% endif %}
+
+    <div class="actions">
+      {% if o.status in ('NEEDS_REVIEW','READY','FAILED') %}
+      <form method="post" action="/orders/{{ o.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button>פענוח מחדש</button></form>
+      {% endif %}
+      {% if o.status == 'READY' %}
+      <form method="post" action="/orders/{{ o.id }}/approve"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">אישור ההזמנה</button></form>
+      {% endif %}
+      {% if o.status == 'APPROVED' %}
+      <form method="post" action="/orders/{{ o.id }}/export"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">יצירת קובץ AAA</button></form>
+      {% endif %}
+      {% if o.export_path %}<a class="btn" href="/orders/{{ o.id }}/download">הורדת קובץ AAA</a>{% endif %}
+      {% if o.status == 'EXPORTED' %}
+        <form method="post" action="/orders/{{ o.id }}/mark-submitted"><input type="hidden" name="csrf" value="{{ csrf }}"><button>קלטתי ידנית בחשבשבת</button></form>
+        {% if role == 'admin' %}
+        <form method="post" action="/orders/{{ o.id }}/masofon2"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <button {% if masofon_problems %}disabled title="{{ masofon_problems|join(' | ') }}"{% endif %}>שליחה למסופון 2 (חברת ניסיון)</button></form>
+        {% endif %}
+      {% endif %}
+      {% if o.status in ('APPROVED','EXPORTED','IMPORT_FAILED','CANCELLED') %}
+      <form method="post" action="/orders/{{ o.id }}/reopen"><input type="hidden" name="csrf" value="{{ csrf }}"><button>פתיחה לעריכה</button></form>
+      {% endif %}
+      {% if o.status not in ('PENDING_VERIFICATION','IMPORTED','CANCELLED') %}
+      <form method="post" action="/orders/{{ o.id }}/cancel"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">ביטול</button></form>
+      {% endif %}
+    </div>
+
+    {% if o.status == 'PENDING_VERIFICATION' %}
+    <form method="post" action="/orders/{{ o.id }}/verify" class="verify card">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <h3>אימות בחשבשבת</h3>
+      <p class="muted">פתחו את ההזמנה בחשבשבת ובדקו. ההזמנה תסומן "נקלטה" רק אחרי האימות הזה.</p>
+      <label>מספר המסמך בחשבשבת <input name="hash_doc_number" class="w8"></label>
+      <label class="cb"><input type="checkbox" name="confirm_account" value="1"> החשבון הוא {{ o.account_key }}</label>
+      <label class="cb"><input type="checkbox" name="confirm_reference" value="1"> האסמכתא היא {{ o.reference }}</label>
+      <label class="cb"><input type="checkbox" name="confirm_lines" value="1"> כל {{ lines|selectattr('status','ne','SKIPPED')|list|length }} השורות והכמויות תואמות</label>
+      <button class="primary" name="result" value="ok">אומת: נקלטה</button>
+      <button class="danger" name="result" value="failed">לא נקלטה כראוי</button>
+    </form>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+<h2>פריטים</h2>
+<table class="grid lines">
+<thead><tr><th>#</th><th>מקור בטופס</th><th>מק"ט כפי שנקרא</th><th>מק"ט מאומת</th><th>שם פריט</th><th>כמות</th><th>מחיר</th><th>הנחה %</th><th>ביטחון</th><th>הערות</th><th></th></tr></thead>
+<tbody>
+{% for ln in lines %}
+<tr class="ln-{{ ln.status }}">
+  <td>{{ loop.index }}</td>
+  <td class="raw">{{ ln.raw_text or '' }}</td>
+  <td>{{ ln.raw_sku or '' }}</td>
+  {% if editable %}
+  <td colspan="5">
+    <form method="post" action="/orders/{{ o.id }}/lines/{{ ln.id }}" class="lineform">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="item_key" value="{{ ln.item_key or '' }}" class="w6" aria-label="מק&quot;ט">
+      <span class="name">{{ ln.item_name or '' }}</span>
+      <input name="quantity" value="{{ '%g'|format(ln.quantity) if ln.quantity is not none else '' }}" class="w4" aria-label="כמות">
+      <input name="price" value="{{ '%g'|format(ln.price) if ln.price is not none else '' }}" class="w4" aria-label="מחיר">
+      <input name="discount" value="{{ '%g'|format(ln.discount) if ln.discount is not none else '' }}" class="w3" aria-label="הנחה">
+      <button title="שמירה ואישור השורה">✓</button>
+    </form>
+  </td>
+  {% else %}
+  <td>{{ ln.item_key or '' }}</td><td>{{ ln.item_name or '' }}</td>
+  <td>{{ '%g'|format(ln.quantity) if ln.quantity is not none else '' }}</td>
+  <td>{{ '%g'|format(ln.price) if ln.price is not none else '' }}</td>
+  <td>{{ '%g'|format(ln.discount) if ln.discount is not none else '' }}</td>
+  {% endif %}
+  <td>{{ '%d%%'|format(ln.confidence*100) if ln.confidence is not none else '' }}</td>
+  <td class="issues">{% for i in ln.issues %}<div>{{ i }}</div>{% endfor %}</td>
+  <td>{% if editable %}<form method="post" action="/orders/{{ o.id }}/lines/{{ ln.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger small" title="מחיקת שורה">✕</button></form>{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="11">{% if o.status in ('RECEIVED','PROCESSING') %}הפענוח רץ... רעננו בעוד כמה שניות{% else %}אין שורות{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% if editable %}
+<form method="post" action="/orders/{{ o.id }}/lines" class="row add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>הוספת פריט: מק"ט <input name="item_key" required class="w6"></label>
+  <label>כמות <input name="quantity" required class="w4"></label>
+  <label>מחיר <input name="price" class="w4"></label>
+  <label>הנחה <input name="discount" class="w3"></label>
+  <button>הוספה</button>
+</form>
+{% endif %}
+</section>
+
+{% if attempts %}
+<section class="card"><h2>ניסיונות קליטה במסופון 2</h2>
+<table class="grid"><thead><tr><th>התחלה</th><th>סיום</th><th>קוד יציאה</th><th>תוצאה</th><th>קובצי ERR</th><th>פירוט</th></tr></thead><tbody>
+{% for a in attempts %}<tr><td>{{ a.started_at }}</td><td>{{ a.finished_at or '' }}</td><td>{{ a.exit_code if a.exit_code is not none else '' }}</td>
+<td>{{ a.verdict or '' }}</td><td class="raw">{{ a.err_files or '' }}</td><td class="raw pre">{{ a.details or '' }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endif %}
+
+{% if history %}
+<section class="card"><h2>היסטוריית תיקונים</h2>
+<table class="grid"><thead><tr><th>זמן</th><th>משתמש</th><th>שדה</th><th>לפני</th><th>אחרי</th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.at }}</td><td>{{ h.username }}</td><td>{{ h.field }}</td><td>{{ h.old_value or '' }}</td><td>{{ h.new_value or '' }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endif %}
+{% endblock %}

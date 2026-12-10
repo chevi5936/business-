@@ -1,0 +1,36 @@
+export interface Agent { id: string; name: string; phone?: string | null; email?: string | null }
+export interface Customer {
+  id: string; account_key?: string | null; name: string; phone?: string | null; email?: string | null;
+  agent_id?: string | null; handling_status?: string | null; notes?: string | null; snooze_until?: string | null; created_at?: string;
+  phone2?: string | null; contact_name?: string | null; contact_phone?: string | null; address?: string | null; city?: string | null;
+  extra?: Record<string, string> | null; follow_up_date?: string | null; last_contact_at?: string | null;
+}
+export interface Debt {
+  id: string; customer_id: string; doc_date: string; due_date?: string | null; ref?: string | null;
+  amount: number; description?: string | null; source?: string | null;
+}
+export interface Payment {
+  id: string; customer_id: string; pay_date: string; amount: number; method?: string | null;
+  ref?: string | null; note?: string | null; source?: string | null;
+}
+export interface Reminder { id: string; customer_id: string; channel: 'email' | 'whatsapp' | 'call'; level?: number | null; body?: string | null; created_by?: string | null; sent_at: string }
+export type Role = 'admin' | 'secretary' | 'agent';
+export const ROLE_LABEL: Record<Role, string> = { admin: 'מנהל מערכת', secretary: 'מזכירות גבייה', agent: 'סוכן גבייה' };
+export interface Profile { email: string; role: Role; agent_id?: string | null }
+export interface Activity {
+  id: string; customer_id: string; kind: 'call' | 'note' | 'status' | 'follow_up' | 'assign' | 'reminder';
+  body?: string | null; old_value?: string | null; new_value?: string | null; created_by?: string | null; created_at: string;
+}
+export interface Setting { key: string; value: string }
+
+export interface DB {
+  agents: Agent[]; customers: Customer[]; debts: Debt[]; payments: Payment[];
+  reminders: Reminder[]; settings: Setting[]; profiles: Profile[]; activities: Activity[];
+}
+export type Table = keyof DB;
+
+export const HANDLING_STATUSES = ['טרם טופל', 'הסוכן מדבר עם הלקוח', 'הובטח תשלום', 'שולם', 'אין מענה', 'יש מחלוקת על החוב', 'דורש טיפול נוסף', 'הסדר תשלומים', 'משפטי'];
+// סטטוסים מהגרסה הקודמת -> החדשים (גם השרת ממיר אותם בשדרוג 002)
+const LEGACY: Record<string, string> = { 'רגיל': 'טרם טופל', 'בטיפול': 'הסוכן מדבר עם הלקוח', 'הבטיח לשלם': 'הובטח תשלום', 'לא עונה': 'אין מענה', 'מחלוקת': 'יש מחלוקת על החוב' };
+export const normStatus = (s?: string | null) => (s ? LEGACY[s] ?? s : 'טרם טופל');
+export const PAY_METHODS = ['מזומן', "צ'ק", 'העברה בנקאית', 'אשראי', 'ביט/פייבוקס', 'אחר'];

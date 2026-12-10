@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הזמנה מתמונה לחשבשבת</title>
+<style>
+  :root { --ink:#1f2330; --muted:#6b7080; --line:#dfe2ea; --bg:#f6f7fb; --accent:#5b3fa8; --warn:#fff4d6; --bad:#fde3e3; --ok:#e6f6ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:20px; margin:0; }
+  header span { color:var(--muted); font-size:14px; }
+  main { max-width:1400px; margin:0 auto; padding:20px 24px 60px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end; }
+  label { display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600; }
+  input[type=text] { font-size:16px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; min-width:180px; }
+  button { font-size:15px; padding:9px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-weight:600; }
+  button.secondary { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:26px; text-align:center; color:var(--muted); cursor:pointer; }
+  .drop.over { border-color:var(--accent); background:#f3effc; }
+  .thumbs { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .thumbs figure { margin:0; position:relative; }
+  .thumbs img, .thumbs .pdf { width:90px; height:120px; object-fit:cover; border:1px solid var(--line); border-radius:6px; display:flex; align-items:center; justify-content:center; background:#fafafa; }
+  .thumbs button { position:absolute; top:2px; left:2px; padding:0 6px; font-size:12px; }
+  .work { display:grid; grid-template-columns: minmax(320px, 1fr) 1.4fr; gap:16px; align-items:start; }
+  @media (max-width: 1000px) { .work { grid-template-columns: 1fr; } }
+  .viewer { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
+  .viewer img { width:100%; border-radius:6px; border:1px solid var(--line); margin-bottom:8px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:4px 6px; text-align:right; vertical-align:middle; }
+  th { background:#f1f2f7; position:sticky; top:0; }
+  td input { width:100%; font-size:14px; padding:5px 6px; border:1px solid transparent; border-radius:4px; background:transparent; }
+  td input:focus { border-color:var(--accent); background:#fff; outline:none; }
+  tr.uncertain { background:var(--warn); }
+  td input.bad { background:var(--bad); }
+  tr.dup td:first-child { box-shadow: inset -4px 0 0 #e07a00; }
+  .raw { color:var(--muted); font-family:Consolas, monospace; font-size:13px; direction:ltr; text-align:right; }
+  .note { color:var(--muted); font-size:12px; max-width:200px; }
+  .issues { border-radius:8px; padding:12px 16px; margin:12px 0; }
+  .issues.has { background:var(--bad); }
+  .issues.none { background:var(--ok); }
+  .issues ul { margin:6px 0 0; padding-inline-start:20px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .spinner { display:inline-block; width:16px; height:16px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle; margin-inline-end:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .x { background:none; border:none; color:#b33; font-size:16px; padding:2px 6px; cursor:pointer; }
+  .hidden { display:none !important; }
+  .error { background:var(--bad); padding:10px 14px; border-radius:8px; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>הזמנה מתמונה ← חשבשבת</h1>
+  <span>מצלמים טופס הזמנה, בודקים, ומפיקים קובץ ייבוא</span>
+</header>
+<main>
+  <section class="card">
+    <div class="row">
+      <label>מפתח חשבון<input type="text" id="accountKey" autocomplete="off"></label>
+      <label>מספר אסמכתא<input type="text" id="reference" autocomplete="off"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="drop" id="drop">
+      גררו לכאן תמונות או PDF של ההזמנה, או לחצו לבחירה (אפשר כמה עמודים, לפי הסדר)
+      <input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="toolbar">
+      <button id="readBtn" disabled>קרא הזמנה</button>
+      <span class="muted" id="readHint">יש למלא מפתח חשבון ומספר אסמכתא ולהעלות טופס</span>
+    </div>
+    <div id="readError" class="error hidden"></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="work">
+      <div class="card viewer" id="viewer"></div>
+      <div class="card">
+        <div id="generalNotes" class="muted"></div>
+        <div id="issues" class="issues"></div>
+        <div class="toolbar">
+          <button class="secondary" id="mergeBtn">איחוד כפילויות (לפי הכמות הגבוהה)</button>
+          <button class="secondary" id="addRowBtn">+ הוסף שורה</button>
+          <span class="muted">מילוי כמות חסרה:</span>
+          <input type="text" id="defaultQty" style="width:70px;min-width:0">
+          <button class="secondary" id="fillQtyBtn">מלא</button>
+        </div>
+        <div style="overflow:auto">
+          <table>
+            <thead><tr>
+              <th>#</th><th>מקור</th><th>כתוב בטופס</th><th>מק"ט</th><th>כמות</th><th>מחיר</th><th>הנחה</th><th>הערה</th><th></th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="toolbar" style="margin-top:16px">
+          <button id="excelBtn">צור קובץ לחשבשבת</button>
+          <span class="muted" id="excelMsg"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let pages = [];   // { file: Blob, name, url, type }
+let rows = [];    // { side, page, row, raw, sku, quantity, price, discount, uncertain, note }
+
+// ---------- upload ----------
+const drop = $("drop"), fileInput = $("file");
+drop.onclick = () => fileInput.click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ""; };
+["accountKey", "reference"].forEach((id) => $(id).addEventListener("input", () => { updateReadBtn(); scheduleCheck(); }));
+
+async function addFiles(list) {
+  for (const f of list) {
+    if (f.type === "application/pdf") pages.push({ file: f, name: f.name, type: f.type, url: null });
+    else if (f.type.startsWith("image/")) {
+      const blob = await shrinkImage(f);
+      pages.push({ file: blob, name: f.name, type: "image/jpeg", url: URL.createObjectURL(blob) });
+    }
+  }
+  renderThumbs(); updateReadBtn();
+}
+
+// Phone photos are large - scale to max 2400px so the upload is fast and within limits
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 2400, s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob((b) => b ? resolve(b) : reject(new Error("image")), "image/jpeg", 0.9);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function renderThumbs() {
+  $("thumbs").innerHTML = "";
+  pages.forEach((p, i) => {
+    const fig = document.createElement("figure");
+    fig.innerHTML = p.url ? `<img src="${p.url}" alt="">` : `<div class="pdf">PDF</div>`;
+    const del = document.createElement("button");
+    del.textContent = "✕"; del.className = "secondary";
+    del.onclick = () => { pages.splice(i, 1); renderThumbs(); updateReadBtn(); };
+    fig.appendChild(del);
+    $("thumbs").appendChild(fig);
+  });
+}
+
+function updateReadBtn() {
+  const ok = $("accountKey").value.trim() && $("reference").value.trim() && pages.length;
+  $("readBtn").disabled = !ok;
+  $("readHint").textContent = ok ? `${pages.length} עמודים מוכנים לקריאה` : "יש למלא מפתח חשבון ומספר אסמכתא ולהעלות טופס";
+}
+
+// ---------- read ----------
+$("readBtn").onclick = async () => {
+  const btn = $("readBtn");
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>קורא את הטופס... (עד דקה-שתיים)';
+  $("readError").classList.add("hidden");
+  try {
+    const fd = new FormData();
+    pages.forEach((p, i) => fd.append("pages", p.file, p.name || `page${i + 1}`));
+    const res = await fetch("/api/read", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "שגיאה");
+    rows = data.lines;
+    $("generalNotes").textContent = data.general_notes ? "הערות: " + data.general_notes : "";
+    renderViewer(); renderTable(); check();
+    $("result").classList.remove("hidden");
+    $("result").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    $("readError").textContent = e.message; $("readError").classList.remove("hidden");
+  } finally {
+    btn.textContent = "קרא הזמנה"; updateReadBtn();
+  }
+};
+
+function renderViewer() {
+  $("viewer").innerHTML = pages.map((p, i) => p.url
+    ? `<div class="muted">עמוד ${i + 1}</div><a href="${p.url}" target="_blank"><img src="${p.url}" alt=""></a>`
+    : `<div class="muted">עמוד ${i + 1}: ${p.name} (PDF)</div>`).join("");
+}
+
+// ---------- table ----------
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const bad = (v, required) => (required && !String(v ?? "").trim()) || String(v ?? "").includes("?");
+
+function renderTable() {
+  const dups = dupSet();
+  $("tbody").innerHTML = rows.map((r, i) => {
+    const src = r.side ? `${r.side === "right" ? "ימין" : "שמאל"} ${r.row ?? ""}${pages.length > 1 ? ` (ע׳${r.page})` : ""}` : "ידני";
+    return `<tr class="${r.uncertain ? "uncertain" : ""} ${dups.has(norm(r.sku)) ? "dup" : ""}">
+      <td>${i + 1}</td>
+      <td class="muted">${src}</td>
+      <td class="raw">${esc(r.raw)}</td>
+      <td><input data-i="${i}" data-k="sku" value="${esc(r.sku)}" class="${bad(r.sku, true) ? "bad" : ""}" dir="ltr"></td>
+      <td><input data-i="${i}" data-k="quantity" value="${esc(r.quantity)}" class="${bad(r.quantity, true) ? "bad" : ""}" dir="ltr" style="width:70px"></td>
+      <td><input data-i="${i}" data-k="price" value="${esc(r.price)}" dir="ltr" style="width:70px"></td>
+      <td><input data-i="${i}" data-k="discount" value="${esc(r.discount)}" dir="ltr" style="width:55px"></td>
+      <td class="note">${esc(r.note)}</td>
+      <td><button class="x" data-del="${i}" title="מחק שורה">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+
+$("tbody").addEventListener("input", (e) => {
+  const { i, k } = e.target.dataset;
+  if (i == null) return;
+  rows[i][k] = e.target.value;
+  e.target.classList.toggle("bad", (k === "sku" || k === "quantity") && bad(e.target.value, true));
+  scheduleCheck();
+});
+$("tbody").addEventListener("change", () => renderTable()); // refresh duplicate markers
+$("tbody").addEventListener("click", (e) => {
+  const i = e.target.dataset.del;
+  if (i == null) return;
+  if (!confirm(`למחוק את שורה ${+i + 1}?`)) return;
+  rows.splice(i, 1); renderTable(); check();
+});
+$("addRowBtn").onclick = () => { rows.push({ sku: "", quantity: "", price: "", discount: "", raw: "", note: "" }); renderTable(); check(); };
+$("fillQtyBtn").onclick = () => {
+  const q = $("defaultQty").value.trim();
+  if (!q) return;
+  let n = 0;
+  rows.forEach((r) => { if (!String(r.quantity ?? "").trim()) { r.quantity = q; n++; } });
+  renderTable(); check();
+  alert(`מולאה כמות ${q} ב-${n} שורות.`);
+};
+$("mergeBtn").onclick = async () => {
+  if (!dupSet().size) return alert("לא נמצאו כפילויות.");
+  if (!confirm("לאחד כל מק\"ט כפול לשורה אחת עם הכמות הגבוהה ביותר?")) return;
+  const res = await fetch("/api/merge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows }) });
+  rows = (await res.json()).rows; renderTable(); check();
+};
+
+const norm = (s) => String(s ?? "").trim().replace(/\s+/g, "").replace(/^(\d+)[/|](\d+)$/, "$1-$2");
+function dupSet() {
+  const seen = new Map();
+  rows.forEach((r) => { const k = norm(r.sku); if (k && !k.includes("?")) seen.set(k, (seen.get(k) || 0) + 1); });
+  return new Set([...seen].filter(([, c]) => c > 1).map(([k]) => k));
+}
+
+// ---------- validation ----------
+let lastIssues = [], checkTimer;
+function scheduleCheck() { clearTimeout(checkTimer); checkTimer = setTimeout(check, 300); }
+async function check() {
+  if ($("result").classList.contains("hidden") && !rows.length) return;
+  const res = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+  lastIssues = (await res.json()).issues;
+  const box = $("issues");
+  box.className = "issues " + (lastIssues.length ? "has" : "none");
+  box.innerHTML = lastIssues.length
+    ? `<strong>נמצאו ${lastIssues.length} בעיות - כדאי לתקן לפני יצירת הקובץ:</strong><ul>${lastIssues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+    : `<strong>✓ לא נמצאו בעיות. ${rows.length} שורות מוכנות.</strong>`;
+}
+const payload = () => ({ accountKey: $("accountKey").value, reference: $("reference").value, rows });
+
+// ---------- excel ----------
+$("excelBtn").onclick = async () => {
+  await check();
+  if (lastIssues.length && !confirm("נמצאו הבעיות הבאות:\n\n- " + lastIssues.join("\n- ") + "\n\nליצור את הקובץ בכל זאת?")) return;
+  const res = await fetch("/api/excel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) });
+  if (!res.ok) return alert("שגיאה ביצירת הקובץ");
+  const blob = await res.blob();
+  const name = `${$("accountKey").value.trim()}_${$("reference").value.trim()}.xlsx`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  const saved = decodeURIComponent(res.headers.get("X-Saved-To") || "");
+  $("excelMsg").textContent = `הקובץ ${name} הורד` + (saved ? ` ונשמר גם ב: ${saved}` : "") + ". עכשיו קולטים אותו בחשבשבת.";
+};
+</script>
+</body>
+</html>
