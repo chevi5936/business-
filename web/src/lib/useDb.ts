@@ -1,34 +1,52 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isDemo, store } from './store';
+import { resolveProfileRole } from './auth';
 import type { DB, Role } from './types';
 import { ROLE_LABEL } from './types';
 import { summarize } from './calc';
-import { readRules } from './collector';
-import { riskOf, type Risk } from './insights';
+import { readRules, rulesFor } from './collector';
+import { signalsOf, type Signal } from './insights';
+import { pendingBank } from './bank';
 import { seedDemo } from './demo';
+import { coalesce } from './coalesce';
+import { explain } from './errors';
 
 export interface Me { email: string; role: Role | null; isAdmin: boolean; isStaff: boolean; agentId: string | null; agentName: string; label: string }
 
-export function useDb(enabled: boolean, email: string, viewAs: string) {
-  const [db, setDb] = useState<DB | null>(null);
+export function useDb(enabled: boolean, email: string, authUserId: string | null, viewAs: string) {
+  // הנתונים שמורים יחד עם המשתמש שטען אותם: בהחלפת משתמש לא מציגים אפילו לרגע נתונים של הקודם
+  const [loaded, setLoaded] = useState<{ user: string | null; db: DB; at: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const user = useRef(authUserId);
+  const at = useRef(0);
+  useEffect(() => { user.current = authUserId; at.current = 0; }, [authUserId]);
+  const db = loaded && loaded.user === authUserId ? loaded.db : null;
 
-  const reload = useCallback(async () => {
+  // טעינה שנכשלת לא מוחקת את מה שכבר מוצג: רק נדלקת הודעה, והעבודה ממשיכה
+  const load = useCallback(async () => {
+    const who = user.current;
     try {
       // גרסת הדגמה: בפתיחה הראשונה נטענים נתוני דוגמה אוטומטית
       if (isDemo && import.meta.env.VITE_AUTOSEED && !localStorage.getItem('gvia-demo-db')) await seedDemo();
-      setDb(await store.load()); setError(null);
-    } catch (e) { setError(String((e as Error).message ?? e)); }
+      const fresh = await store.load();
+      if (who !== user.current) return;
+      at.current = Date.now();
+      setLoaded({ user: who, db: fresh, at: at.current }); setError(null);
+    } catch (e) { if (who === user.current) setError(explain(e)); }
   }, []);
+  // oxlint-disable-next-line react/refs -- ה-ref נקרא רק בזמן הטעינה עצמה, לא בזמן הציור
+  const reload = useMemo(() => coalesce(load), [load]);
 
   useEffect(() => {
     if (!enabled) return;
-    reload();
+    void Promise.resolve().then(reload);
     const unsub = store.subscribe(reload);
-    const onFocus = () => reload();
+    // שינויים מגיעים לבד בזמן אמת. בחזרה לחלון מרעננים רק אם עברה דקה, ולא בכל מעבר בין חלונות
+    const onFocus = () => { if (Date.now() - at.current > 60_000) void reload(); };
     window.addEventListener('focus', onFocus);
-    return () => { unsub(); window.removeEventListener('focus', onFocus); };
-  }, [enabled, reload]);
+    window.addEventListener('online', reload);
+    return () => { unsub(); window.removeEventListener('focus', onFocus); window.removeEventListener('online', reload); };
+  }, [enabled, authUserId, reload]);
 
   const me: Me = useMemo(() => {
     const mk = (role: Role | null, agentId: string | null): Me => {
@@ -40,11 +58,9 @@ export function useDb(enabled: boolean, email: string, viewAs: string) {
     if (!db) return mk(null, null);
     // הדגמה: "צפייה כ..." - '' מנהל, 'secretary' מזכירות, אחרת מזהה סוכן
     if (isDemo) return viewAs === 'secretary' ? mk('secretary', null) : viewAs ? mk('agent', viewAs) : mk('admin', null);
-    // אותו כלל כמו בשרת: כל עוד אין משתמשים מוגדרים, המחובר הוא מנהל
-    if (!db.profiles.length) return mk('admin', null);
-    const p = db.profiles.find(x => x.email.toLowerCase() === email.toLowerCase());
-    return mk(p?.role ?? null, p?.agent_id ?? null);
-  }, [db, email, viewAs]);
+    const profileRole = resolveProfileRole(db.profiles, authUserId);
+    return mk(profileRole.role, profileRole.agentId);
+  }, [db, email, authUserId, viewAs]);
 
   // במצב הדגמה מסננים כאן; בשרת האמיתי הסינון נעשה במסד הנתונים עצמו (RLS)
   const visible: DB | null = useMemo(() => {
@@ -57,14 +73,19 @@ export function useDb(enabled: boolean, email: string, viewAs: string) {
       payments: db.payments.filter(x => ids.has(x.customer_id)),
       reminders: db.reminders.filter(x => ids.has(x.customer_id)),
       activities: db.activities.filter(x => ids.has(x.customer_id)),
+      promises: db.promises.filter(x => ids.has(x.customer_id)),
+      disputes: db.disputes.filter(x => ids.has(x.customer_id)),
+      agent_log: db.agent_log.filter(x => x.customer_id && ids.has(x.customer_id)),
+      bank_tx: [], bank_matches: [],
     };
   }, [db, me]);
 
   const summaries = useMemo(() => (visible ? summarize(visible) : []), [visible]);
   const setting = useCallback((k: string, def = '') => db?.settings.find(s => s.key === k)?.value ?? def, [db]);
   const rules = useMemo(() => readRules(setting), [setting]);
-  const risks = useMemo(() => new Map<string, Risk>(summaries.map(s => [s.customer.id, riskOf(s, visible!, rules.defaultTerms, rules.promiseDays)])), [summaries, visible, rules]);
-  return { db: visible, summaries, reload, error, setting, me, risks, rules };
+  const signals = useMemo(() => new Map<string, Signal[]>(summaries.map(s => [s.customer.id, signalsOf(s, rulesFor(s.customer, rules).terms, rules.promiseDays, rules.bigAmount, rules.untouchedDays)])), [summaries, rules]);
+  const pending = useMemo(() => (visible ? pendingBank(visible) : new Map<string, number>()), [visible]);
+  return { db: visible, loadedAt: loaded?.at ?? 0, summaries, reload, error, setting, me, signals, pending, rules };
 }
 
-export type Ctx = ReturnType<typeof useDb> & { db: DB; toast: (m: string) => void };
+export type Ctx = ReturnType<typeof useDb> & { db: DB; toast: (m: string, bad?: boolean) => void };

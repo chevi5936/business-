@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --import tsx --test tests ../supabase/tests",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,11 +18,13 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "tsx": "4.23.16",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-singlefile": "^2.3.4"
